@@ -1,0 +1,73 @@
+{
+  "n_goldens": 50,
+  "top_k": 5,
+  "modes": {
+    "dense_only": {
+      "latency_ms_mean": 1396,
+      "latency_ms_median": 1367,
+      "metrics": {
+        "Contextual Recall": {
+          "avg": 0.889,
+          "pass_rate": 94.0
+        },
+        "Contextual Precision": {
+          "avg": 0.972,
+          "pass_rate": 98.0
+        },
+        "Contextual Relevancy": {
+          "avg": 0.707,
+          "pass_rate": 98.0
+        }
+      },
+      "avg_context_chars": 4343,
+      "judge_seconds": 1442
+    },
+    "hybrid": {
+      "latency_ms_mean": 1077,
+      "latency_ms_median": 1045,
+      "metrics": {
+        "Contextual Recall": {
+          "avg": 0.918,
+          "pass_rate": 96.0
+        },
+        "Contextual Precision": {
+          "avg": 0.976,
+          "pass_rate": 98.0
+        },
+        "Contextual Relevancy": {
+          "avg": 0.737,
+          "pass_rate": 96.0
+        }
+      },
+      "avg_context_chars": 4342,
+      "judge_seconds": 1457
+    },
+    "hybrid_exact": {
+      "latency_ms_mean": 1086,
+      "latency_ms_median": 1097,
+      "metrics": {
+        "Contextual Recall": {
+          "avg": 0.932,
+          "pass_rate": 96.0
+        },
+        "Contextual Precision": {
+          "avg": 0.976,
+          "pass_rate": 98.0
+        },
+        "Contextual Relevancy": {
+          "avg": 0.748,
+          "pass_rate": 98.0
+        }
+      }
+    }
+  },
+  "notes": [
+    "dense_only: 20 dense candidates -> cross-encoder; hybrid*: 10 dense + 10 BM25 (+ exact) -> RRF -> cross-encoder.",
+    "hybrid_exact judge scores reused from 20261118T205230Z.json (retrieved ids verified identical)."
+  ],
+  "questions_with_different_top5": {
+    "dense_only_vs_hybrid": 23,
+    "hybrid_vs_hybrid_exact": 1
+  },
+  "hybrid_exact_matches_reference_run": true
+}

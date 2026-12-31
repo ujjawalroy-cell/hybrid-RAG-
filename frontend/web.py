@@ -11,6 +11,7 @@ Features:
 - Knowledge base explorer showing indexed documents and chunk statistics
 """
 
+import os
 import streamlit as st
 import requests
 import pandas as pd
@@ -25,6 +26,11 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+# Set by streamlit_app.py on the public deployment: visitors share one index,
+# so uploads are off and each session gets a limited number of questions.
+HOSTED_DEMO = os.getenv("HOSTED_DEMO", "") == "1"
+MAX_QUESTIONS = int(os.getenv("MAX_QUESTIONS_PER_SESSION", "20"))
 
 # Custom Styling
 st.markdown(
@@ -218,11 +224,13 @@ def ingest_chunk_api(
 
 st.sidebar.markdown("## ⚙️ Pipeline Configuration")
 
-backend_url = st.sidebar.text_input(
-    "FastAPI Backend URL",
-    value="http://127.0.0.1:8000",
-    help="Target host and port of the running FastAPI service.",
-)
+backend_url = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
+if not HOSTED_DEMO:
+    backend_url = st.sidebar.text_input(
+        "FastAPI Backend URL",
+        value=backend_url,
+        help="Target host and port of the running FastAPI service.",
+    )
 
 # Health Check
 health_data = get_backend_health(backend_url)
@@ -323,11 +331,19 @@ if st.sidebar.button("🧹 Clear Chat History", use_container_width=True):
 
 st.markdown('<div class="main-title">⚡ Hybrid Search & Grounded RAG</div>', unsafe_allow_html=True)
 st.markdown(
-    '<div class="sub-title">Dense vector retrieval (ChromaDB) + Sparse BM25 + Reciprocal Rank Fusion + Local LLM Synthesis</div>',
+    '<div class="sub-title">Dense vector retrieval (ChromaDB) + Sparse BM25 + Reciprocal Rank Fusion + '
+    f'{"Groq LLM" if HOSTED_DEMO else "Local LLM"} Synthesis</div>',
     unsafe_allow_html=True,
 )
 
-tab_chat, tab_upload, tab_docs = st.tabs(["💬 Ask & Retrieve", "📤 Upload Documents", "📚 Knowledge Base Explorer"])
+if HOSTED_DEMO:
+    st.caption(
+        "This demo answers from 9 PDFs of environmental science notes. "
+        "Questions are sent to Groq to generate answers, so please don't enter personal information."
+    )
+    tab_chat, tab_docs = st.tabs(["💬 Ask & Retrieve", "📚 Knowledge Base Explorer"])
+else:
+    tab_chat, tab_upload, tab_docs = st.tabs(["💬 Ask & Retrieve", "📤 Upload Documents", "📚 Knowledge Base Explorer"])
 
 
 # =========================================================================
@@ -392,6 +408,12 @@ with tab_chat:
     user_prompt = st.chat_input("Ask a question grounded in your documents...")
     if preset_query and not user_prompt:
         user_prompt = preset_query
+
+    if user_prompt and HOSTED_DEMO:
+        st.session_state.questions_asked = st.session_state.get("questions_asked", 0) + 1
+        if st.session_state.questions_asked > MAX_QUESTIONS:
+            st.warning(f"This demo allows {MAX_QUESTIONS} questions per session. Run the project locally for unlimited use.")
+            user_prompt = None
 
     if user_prompt:
         # Display user message
@@ -477,94 +499,95 @@ with tab_chat:
 # =========================================================================
 # Tab 2: Upload Documents & Custom Ingestion
 # =========================================================================
-with tab_upload:
-    st.subheader("📤 Upload Documents into RAG Pipeline")
-    st.caption("Upload your PDFs, TXT, MD, or HTML documents. They are automatically chunked, embedded into ChromaDB, and indexed in BM25 for hybrid search.")
+if not HOSTED_DEMO:
+    with tab_upload:
+        st.subheader("📤 Upload Documents into RAG Pipeline")
+        st.caption("Upload your PDFs, TXT, MD, or HTML documents. They are automatically chunked, embedded into ChromaDB, and indexed in BM25 for hybrid search.")
 
-    upload_col1, upload_col2 = st.columns([3, 2])
+        upload_col1, upload_col2 = st.columns([3, 2])
 
-    with upload_col1:
-        st.markdown("#### 1. Select Document File")
-        uploaded_file = st.file_uploader(
-            "Choose a document file",
-            type=["pdf", "txt", "md", "html", "htm"],
-            help="Supported formats: PDF, Text (.txt), Markdown (.md), HTML (.html)",
-        )
+        with upload_col1:
+            st.markdown("#### 1. Select Document File")
+            uploaded_file = st.file_uploader(
+                "Choose a document file",
+                type=["pdf", "txt", "md", "html", "htm"],
+                help="Supported formats: PDF, Text (.txt), Markdown (.md), HTML (.html)",
+            )
 
-    with upload_col2:
-        st.markdown("#### 2. Chunking Settings")
-        chunk_strat = st.selectbox(
-            "Text Splitting Strategy",
-            options=["recursive_character", "character", "token"],
-            index=0,
-            help="recursive_character keeps paragraphs and sentences intact; character splits on newlines; token splits on token boundaries.",
-        )
-        c_size = st.number_input("Chunk Size (characters/tokens)", min_value=200, max_value=3000, value=1000, step=100)
-        c_overlap = st.number_input("Chunk Overlap", min_value=0, max_value=500, value=200, step=50)
+        with upload_col2:
+            st.markdown("#### 2. Chunking Settings")
+            chunk_strat = st.selectbox(
+                "Text Splitting Strategy",
+                options=["recursive_character", "character", "token"],
+                index=0,
+                help="recursive_character keeps paragraphs and sentences intact; character splits on newlines; token splits on token boundaries.",
+            )
+            c_size = st.number_input("Chunk Size (characters/tokens)", min_value=200, max_value=3000, value=1000, step=100)
+            c_overlap = st.number_input("Chunk Overlap", min_value=0, max_value=500, value=200, step=50)
 
-    if uploaded_file is not None:
-        st.markdown(f"**Selected File:** `{uploaded_file.name}` ({uploaded_file.size / 1024:.1f} KB)")
+        if uploaded_file is not None:
+            st.markdown(f"**Selected File:** `{uploaded_file.name}` ({uploaded_file.size / 1024:.1f} KB)")
         
-        process_btn = st.button("🚀 Process & Ingest Document", use_container_width=True, type="primary")
+            process_btn = st.button("🚀 Process & Ingest Document", use_container_width=True, type="primary")
 
-        if process_btn:
-            if not health_data:
-                st.error("Cannot connect to backend. Please ensure Uvicorn backend is running.")
-            else:
-                with st.spinner(f"Extracting, chunking, and embedding `{uploaded_file.name}` into ChromaDB & BM25..."):
-                    try:
-                        file_bytes = uploaded_file.getvalue()
-                        res = upload_document_api(
-                            base_url=backend_url,
-                            file_bytes=file_bytes,
-                            filename=uploaded_file.name,
-                            strategy=chunk_strat,
-                            chunk_size=int(c_size),
-                            chunk_overlap=int(c_overlap),
-                        )
-
-                        st.success(
-                            f"🎉 **`{res.get('filename')}` successfully processed and indexed!**"
-                        )
-
-                        # Result summary metrics
-                        res_col1, res_col2, res_col3, res_col4 = st.columns(4)
-                        res_col1.metric("Pages Loaded", res.get("pages_loaded", 0))
-                        res_col2.metric("Chunks Created", res.get("chunks_created", 0))
-                        res_col3.metric("Chunks Indexed", res.get("chunks_indexed", 0))
-                        res_col4.metric("Duplicates Skipped", res.get("duplicates_skipped", 0))
-
-                        # Quick action to switch filter to this newly uploaded document
-                        st.session_state.selected_document_filter = res.get("filename")
-                        st.info(f"👉 Target Document Filter has been automatically set to **`{res.get('filename')}`**. Head over to the **'💬 Ask & Retrieve'** tab to query your uploaded document!")
-
-                    except requests.exceptions.RequestException as e:
-                        st.error(f"Upload failed: {e}")
-
-    st.markdown("---")
-    with st.expander("✍️ Or Ingest Raw Text / Custom Snippet Directly", expanded=False):
-        with st.form("manual_ingest_form"):
-            doc_name = st.text_input("Document Name", placeholder="e.g., Project_Notes.txt")
-            heading = st.text_input("Section Heading (Optional)", placeholder="e.g., Section 2: Methodology")
-            manual_strategy = st.selectbox("Strategy Tag", options=["recursive_character", "semantic", "custom"], index=0)
-            content_text = st.text_area("Passage Text", placeholder="Paste text here...", height=140)
-            submit_manual = st.form_submit_button("⚡ Ingest Snippet", use_container_width=True)
-
-            if submit_manual:
-                if not doc_name.strip() or not content_text.strip():
-                    st.error("Please provide both a Document Name and content text.")
+            if process_btn:
+                if not health_data:
+                    st.error("Cannot connect to backend. Please ensure Uvicorn backend is running.")
                 else:
-                    try:
-                        res = ingest_chunk_api(
-                            base_url=backend_url,
-                            text=content_text.strip(),
-                            source_document=doc_name.strip(),
-                            section_heading=heading.strip(),
-                            chunking_strategy=manual_strategy,
-                        )
-                        st.success(f"✅ Indexed snippet! Chunks submitted: {res.get('chunks_submitted')}")
-                    except Exception as e:
-                        st.error(f"Ingest failed: {e}")
+                    with st.spinner(f"Extracting, chunking, and embedding `{uploaded_file.name}` into ChromaDB & BM25..."):
+                        try:
+                            file_bytes = uploaded_file.getvalue()
+                            res = upload_document_api(
+                                base_url=backend_url,
+                                file_bytes=file_bytes,
+                                filename=uploaded_file.name,
+                                strategy=chunk_strat,
+                                chunk_size=int(c_size),
+                                chunk_overlap=int(c_overlap),
+                            )
+
+                            st.success(
+                                f"🎉 **`{res.get('filename')}` successfully processed and indexed!**"
+                            )
+
+                            # Result summary metrics
+                            res_col1, res_col2, res_col3, res_col4 = st.columns(4)
+                            res_col1.metric("Pages Loaded", res.get("pages_loaded", 0))
+                            res_col2.metric("Chunks Created", res.get("chunks_created", 0))
+                            res_col3.metric("Chunks Indexed", res.get("chunks_indexed", 0))
+                            res_col4.metric("Duplicates Skipped", res.get("duplicates_skipped", 0))
+
+                            # Quick action to switch filter to this newly uploaded document
+                            st.session_state.selected_document_filter = res.get("filename")
+                            st.info(f"👉 Target Document Filter has been automatically set to **`{res.get('filename')}`**. Head over to the **'💬 Ask & Retrieve'** tab to query your uploaded document!")
+
+                        except requests.exceptions.RequestException as e:
+                            st.error(f"Upload failed: {e}")
+
+        st.markdown("---")
+        with st.expander("✍️ Or Ingest Raw Text / Custom Snippet Directly", expanded=False):
+            with st.form("manual_ingest_form"):
+                doc_name = st.text_input("Document Name", placeholder="e.g., Project_Notes.txt")
+                heading = st.text_input("Section Heading (Optional)", placeholder="e.g., Section 2: Methodology")
+                manual_strategy = st.selectbox("Strategy Tag", options=["recursive_character", "semantic", "custom"], index=0)
+                content_text = st.text_area("Passage Text", placeholder="Paste text here...", height=140)
+                submit_manual = st.form_submit_button("⚡ Ingest Snippet", use_container_width=True)
+
+                if submit_manual:
+                    if not doc_name.strip() or not content_text.strip():
+                        st.error("Please provide both a Document Name and content text.")
+                    else:
+                        try:
+                            res = ingest_chunk_api(
+                                base_url=backend_url,
+                                text=content_text.strip(),
+                                source_document=doc_name.strip(),
+                                section_heading=heading.strip(),
+                                chunking_strategy=manual_strategy,
+                            )
+                            st.success(f"✅ Indexed snippet! Chunks submitted: {res.get('chunks_submitted')}")
+                        except Exception as e:
+                            st.error(f"Ingest failed: {e}")
 
 
 # =========================================================================

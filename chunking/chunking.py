@@ -8,6 +8,7 @@ except ImportError:
 from datetime import datetime, timezone
 import chromadb
 import json
+import os
 import pickle
 import re
 import time
@@ -19,9 +20,14 @@ from rank_bm25 import BM25Okapi
 
 load_dotenv()
 # ----------------------------------------------------------------- config
-OLLAMA_HOST = "http://localhost:11434"
+OLLAMA_HOST = os.getenv("OLLAMA_URL", "http://localhost:11434").strip().strip('"').strip("'").rstrip("/")
 EMBED_MODEL = "nomic-embed-text"      # run `ollama pull nomic-embed-text` first
 EMBED_BATCH = 100                     # chunks per request
+# "ollama" (default, local) or "fastembed" (in-process ONNX, used by the hosted app).
+# Both run nomic-embed-text v1.5, so they share one Chroma index.
+EMBED_PROVIDER = os.getenv("EMBED_PROVIDER", "ollama").strip().lower()
+# Set to "nomic-ai/nomic-embed-text-v1.5-Q" to save ~460 MB; it changed the top 5 for 5 of 50 test questions.
+FASTEMBED_MODEL = os.getenv("FASTEMBED_MODEL", "nomic-ai/nomic-embed-text-v1.5")
 CHROMA_DIR = "./chroma_db"
 COLLECTION = "chunks"
 BM25_PATH = Path("./bm25_index.pkl")
@@ -54,11 +60,28 @@ class Chunk:
         }
  
 # -------------------------------------------------------------- embedding
+_fastembed_model = None  # lazy-loaded so the model only loads once per process
+
+
+def _embed_fastembed(texts: list[str]) -> list[list[float]]:
+    global _fastembed_model
+    if _fastembed_model is None:
+        from fastembed import TextEmbedding
+        _fastembed_model = TextEmbedding(FASTEMBED_MODEL)
+    # small batches keep peak memory low on a free host
+    return [v.tolist() for v in _fastembed_model.embed(texts, batch_size=8)]
+
+
 def embed_texts(texts: list[str]) -> list[list[float]]:
     """
-    Embed via a local Ollama server's /api/embed endpoint.
-    Ollama must be running (`ollama serve`) with EMBED_MODEL pulled.
+    Embed with EMBED_PROVIDER. The default is a local Ollama server's /api/embed
+    endpoint: Ollama must be running (`ollama serve`) with EMBED_MODEL pulled.
     """
+    if EMBED_PROVIDER == "fastembed":
+        return _embed_fastembed(texts)
+    if EMBED_PROVIDER != "ollama":
+        raise ValueError(f"Unknown EMBED_PROVIDER '{EMBED_PROVIDER}' (use 'ollama' or 'fastembed')")
+
     vectors: list[list[float]] = []
     for i in range(0, len(texts), EMBED_BATCH):
         batch = texts[i : i + EMBED_BATCH]

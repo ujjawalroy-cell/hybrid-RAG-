@@ -8,7 +8,10 @@ from typing import Any, List, Union
 load_dotenv()
 
 OLLAMA_HOST = os.getenv("OLLAMA_URL", "http://localhost:11434").strip().strip('"').strip("'").rstrip("/")
-DEFAULT_MODEL = "llama3.2"
+# "ollama" (default, local) or "groq" (hosted app; needs GROQ_API_KEY)
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama").strip().lower()
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+DEFAULT_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b") if LLM_PROVIDER == "groq" else "llama3.2"
 
 
 def format_context(context_data: Any) -> str:
@@ -53,6 +56,33 @@ def format_context(context_data: Any) -> str:
     return "\n\n---\n\n".join(passages)
 
 
+def _generate_groq(system: str, prompt: str, model: str, timeout: int) -> str:
+    """Generate with Groq's OpenAI-compatible API. Errors come back as readable text."""
+    key = os.getenv("GROQ_API_KEY", "").strip().strip('"').strip("'")
+    if not key:
+        return "Error generating answer: GROQ_API_KEY is not set."
+    payload = {
+        "model": model,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+        "temperature": 0,
+        "max_completion_tokens": 2048,
+    }
+    if model.startswith("openai/gpt-oss"):
+        payload["reasoning_effort"] = "low"  # reading comprehension: keep it fast and cheap
+    try:
+        response = requests.post(
+            GROQ_URL, headers={"Authorization": f"Bearer {key}"}, json=payload, timeout=timeout
+        )
+        if response.status_code == 429:
+            return "The demo has reached its Groq usage limit. Please try again in a minute."
+        response.raise_for_status()
+        answer = (response.json()["choices"][0]["message"].get("content") or "").strip()
+        return answer or "Error generating answer: the model returned an empty response."
+    except requests.exceptions.RequestException as e:
+        print(f"Error in generate_answer: Groq request failed (model: {model}): {e}")
+        return "Error generating answer: the language model could not be reached. Please try again."
+
+
 def generate_answer(
     query: str,
     retrieved_results: Any,
@@ -62,7 +92,7 @@ def generate_answer(
 ) -> str:
     """
     Generates a grounded answer to the user query given the retrieved context passages
-    using the local Ollama LLM.
+    using LLM_PROVIDER: the local Ollama LLM by default, or Groq.
     """
     context_text = format_context(retrieved_results)
 
@@ -81,11 +111,15 @@ def generate_answer(
 {query}
 
 [Instructions]
-Answer in 3-5 sentences using only facts stated in the context above. Put the [chunk id] of the
-passage that supports each claim right after it. Do not add anything the context does not say.
+Give a direct, concise answer that fully addresses the question, using only facts stated in the context above. Do not add anything the context does not say.
 
 [Answer]
 """
+
+    if LLM_PROVIDER == "groq":
+        return _generate_groq(system, prompt, model, timeout)
+    if LLM_PROVIDER != "ollama":
+        raise ValueError(f"Unknown LLM_PROVIDER '{LLM_PROVIDER}' (use 'ollama' or 'groq')")
 
     try:
         response = requests.post(
@@ -129,7 +163,7 @@ def rag_answer(
     1b. Context guardrail: drops chunks that carry indirect prompt injection
     2. Computes retrieval confidence
     3. Guards against hallucination if confidence < retrieval_threshold
-    4. Generates cited answer via local Ollama LLM
+    4. Generates the answer via LLM_PROVIDER (local Ollama, or Groq)
     5. Output guardrail: blocks system-prompt leaks, redacts PII, flags missing citations
     """
     import math

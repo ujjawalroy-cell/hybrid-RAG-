@@ -1,0 +1,10 @@
+.venv
+.git
+__pycache__
+*.pyc
+.env
+.deepeval
+Evals/results
+Evals/ablations
+.claude
+Hybrid_search_with_RAG

@@ -52,6 +52,7 @@ def summarize_by_metric(result):
         scores = b["scores"]
         summary[name] = {
             "n": b["total"],
+            "n_scored": len(scores),
             "pass_rate": (100 * b["passed"] / b["total"]) if b["total"] else 0.0,
             "avg_score": (sum(scores) / len(scores)) if scores else float("nan"),
             "min_score": min(scores) if scores else float("nan"),

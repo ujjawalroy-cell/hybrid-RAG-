@@ -1,0 +1,51 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      retries: 10
+
+  # One-shot: pulls the embedding + generation models into the ollama volume.
+  ollama-pull:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c", "ollama pull nomic-embed-text && ollama pull llama3.2"]
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: dockerfile
+    environment:
+      OLLAMA_URL: http://ollama:11434
+    ports:
+      - "8000:8000"
+    volumes:               # indexes are CWD-relative; keep them outside the image
+      - ./chroma_db:/app/chroma_db
+      - ./bm25_index.pkl:/app/bm25_index.pkl
+      - ./pdfs:/app/pdfs
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  ui:
+    build:
+      context: .
+      dockerfile: dockerfile
+    command: ["streamlit", "run", "frontend/web.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]
+    environment:
+      BACKEND_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
+
+volumes:
+  ollama:

@@ -1,0 +1,121 @@
+{
+  "top_k": 5,
+  "n_per_class": {
+    "identifiers": 25,
+    "proper_nouns": 25,
+    "proper_nouns_quoted": 25
+  },
+  "terms": {
+    "identifiers": [
+      "IUCN",
+      "LPG",
+      "C6H6",
+      "GDP",
+      "NCRI",
+      "NAMP",
+      "IWM",
+      "GPP",
+      "NAAQS",
+      "HNO3",
+      "OSPAR",
+      "EPR",
+      "SWM",
+      "DRC",
+      "GOI",
+      "NH3",
+      "CPCB",
+      "PM2",
+      "SLM",
+      "NO2",
+      "GIS",
+      "PAN",
+      "N2O",
+      "PM10",
+      "CNG"
+    ],
+    "proper_nouns": [
+      "Nagpur",
+      "Corbett",
+      "Periyar",
+      "Bhadra",
+      "Strontium",
+      "Sellafield",
+      "Nigeria",
+      "Fukushima",
+      "Koyana",
+      "Manipur",
+      "Bhutan",
+      "Gauhati",
+      "Kakapo",
+      "Entamoeba",
+      "Victoria",
+      "Nairobi",
+      "Daiichi",
+      "Shigella",
+      "Sikkim",
+      "Kaziranga",
+      "Malabar",
+      "Darjeeling",
+      "Barasingha",
+      "Plasmodium",
+      "Agastyamalai"
+    ]
+  },
+  "rule": "identifiers: ALL-CAPS tokens of 3-7 chars (digits allowed) found in <=3 chunks and never in lower case; proper_nouns: tokens capitalised mid-sentence, never lower-case, found in <=2 chunks. Seeded sample (seed 0). A query hits if a top-5 chunk contains the term as a whole word.",
+  "results": {
+    "identifiers": {
+      "dense_only": {
+        "hit_at_5": 80.0,
+        "mrr_at_5": 0.8
+      },
+      "bm25_only": {
+        "hit_at_5": 100.0,
+        "mrr_at_5": 1.0
+      },
+      "hybrid": {
+        "hit_at_5": 100.0,
+        "mrr_at_5": 1.0
+      },
+      "hybrid_exact": {
+        "hit_at_5": 100.0,
+        "mrr_at_5": 1.0
+      }
+    },
+    "proper_nouns": {
+      "dense_only": {
+        "hit_at_5": 84.0,
+        "mrr_at_5": 0.84
+      },
+      "bm25_only": {
+        "hit_at_5": 100.0,
+        "mrr_at_5": 1.0
+      },
+      "hybrid": {
+        "hit_at_5": 100.0,
+        "mrr_at_5": 1.0
+      },
+      "hybrid_exact": {
+        "hit_at_5": 100.0,
+        "mrr_at_5": 1.0
+      }
+    },
+    "proper_nouns_quoted": {
+      "dense_only": {
+        "hit_at_5": 76.0,
+        "mrr_at_5": 0.74
+      },
+      "bm25_only": {
+        "hit_at_5": 100.0,
+        "mrr_at_5": 1.0
+      },
+      "hybrid": {
+        "hit_at_5": 100.0,
+        "mrr_at_5": 0.98
+      },
+      "hybrid_exact": {
+        "hit_at_5": 100.0,
+        "mrr_at_5": 0.98
+      }
+    }
+  }
+}

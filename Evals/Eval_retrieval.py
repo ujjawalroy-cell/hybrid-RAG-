@@ -15,7 +15,7 @@ import os as _os
 _os.environ.setdefault("DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE", "1200")  # local judge is slow
 
 from deepeval import evaluate
-from deepeval.evaluate.configs import AsyncConfig, DisplayConfig
+from deepeval.evaluate.configs import AsyncConfig, DisplayConfig, ErrorConfig
 from deepeval.metrics import (
     ContextualPrecisionMetric,
     ContextualRecallMetric,
@@ -39,11 +39,18 @@ def build_metrics(judge, threshold: float = THRESHOLD):
     ]
 
 
-def build_test_cases(goldens, rerank_method="cross_encoder", top_k=5):
-    """Run the real retriever per golden. Returns (test_cases, retrieved_ids)."""
+def build_test_cases(goldens, rerank_method="cross_encoder", top_k=5, retriever=None):
+    """Run the real retriever per golden. Returns (test_cases, retrieved_ids).
+
+    `retriever` is an optional `question -> chunks` callable used by the ablation
+    experiments; the default is the production hybrid_retrieve().
+    """
     cases, retrieved = [], {}
     for g in goldens:
-        chunks = hybrid_retrieve(g["question"], final_top_n=top_k, rerank_method=rerank_method)
+        if retriever is not None:
+            chunks = retriever(g["question"])
+        else:
+            chunks = hybrid_retrieve(g["question"], final_top_n=top_k, rerank_method=rerank_method)
         retrieved[g["id"]] = [c["id"] for c in chunks]
         cases.append(
             LLMTestCase(
@@ -57,10 +64,10 @@ def build_test_cases(goldens, rerank_method="cross_encoder", top_k=5):
     return cases, retrieved
 
 
-def run_retrieval_eval(goldens, judge, rerank_method="cross_encoder", limit=None) -> dict:
+def run_retrieval_eval(goldens, judge, rerank_method="cross_encoder", limit=None, retriever=None, ignore_errors=False) -> dict:
     """Returns the per-metric summary, with retrieved chunk ids under '_retrieved'."""
     goldens = goldens[:limit] if limit else goldens
-    cases, retrieved = build_test_cases(goldens, rerank_method)
+    cases, retrieved = build_test_cases(goldens, rerank_method, retriever=retriever)
     result = evaluate(
         test_cases=cases,
         metrics=build_metrics(judge),
@@ -75,6 +82,7 @@ def run_retrieval_eval(goldens, judge, rerank_method="cross_encoder", limit=None
         },
         async_config=AsyncConfig(run_async=False),
         display_config=DisplayConfig(print_results=False, show_indicator=False),
+        error_config=ErrorConfig(ignore_errors=ignore_errors),
     )
     summary = summarize_by_metric(result)
     return {"summary": summary, "retrieved": retrieved}

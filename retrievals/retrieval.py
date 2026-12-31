@@ -2,6 +2,7 @@
 from __future__ import annotations
  
 import argparse
+import os
 import re
  
 import requests
@@ -18,6 +19,9 @@ FUSION_TOP_N = 20            # candidates passed into the reranker
 FINAL_TOP_N = 5              # chunks returned after reranking
   
 CROSS_ENCODER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"  # small, CPU-friendly
+# "torch" (default, sentence-transformers) or "fastembed" (same model as ONNX, no PyTorch)
+RERANK_PROVIDER = os.getenv("RERANK_PROVIDER", "torch").strip().lower()
+FASTEMBED_RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
 LLM_JUDGE_MODEL = "gemma4:26b"  # only used if rerank(method="llm")
  
  
@@ -230,7 +234,10 @@ _cross_encoder = None  # lazy-loaded so the model only loads once per process
  
 def _get_cross_encoder():
     global _cross_encoder
-    if _cross_encoder is None:
+    if _cross_encoder is None and RERANK_PROVIDER == "fastembed":
+        from fastembed.rerank.cross_encoder import TextCrossEncoder
+        _cross_encoder = TextCrossEncoder(FASTEMBED_RERANK_MODEL)
+    elif _cross_encoder is None:
         from sentence_transformers import CrossEncoder
         print(f"Loading cross-encoder ({CROSS_ENCODER_MODEL})...")
         _cross_encoder = CrossEncoder(CROSS_ENCODER_MODEL)
@@ -254,8 +261,10 @@ def rerank_cross_encoder(query: str, candidates: list[dict], top_n: int = FINAL_
     on the fused top 20 rather than the whole corpus.
     """
     model = _get_cross_encoder()
-    pairs = [[query, c["text"]] for c in candidates]
-    scores = model.predict(pairs)
+    if RERANK_PROVIDER == "fastembed":
+        scores = list(model.rerank(query, [c["text"] for c in candidates], batch_size=8))
+    else:
+        scores = model.predict([[query, c["text"]] for c in candidates])
  
     for c, s in zip(candidates, scores):
         c["rerank_score"] = float(s)

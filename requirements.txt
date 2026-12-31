@@ -1,0 +1,17 @@
+# Dependencies of the hosted app (streamlit_app.py). Streamlit Community Cloud
+# installs this file. For local development use Requirement.txt.
+streamlit==1.64.0
+fastapi==0.141.1
+uvicorn>=0.32.0
+python-multipart
+requests>=2.32.3
+python-dotenv>=1.0.1
+pandas==3.0.6
+numpy==2.5.3
+chromadb==1.5.9
+rank-bm25==0.2.2
+fastembed==0.10.1
+langchain-community==0.3.31
+langchain-core==0.3.86
+langchain-text-splitters==0.3.11
+pypdf==6.19.0

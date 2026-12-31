@@ -1,0 +1,17 @@
+# Runtime-only dependencies (Requirement.txt also holds eval/notebook tooling).
+python-dotenv>=1.0.1
+pydantic>=2.9.2
+pypdf>=5.0.1
+requests>=2.32.3
+langchain-community~=0.3.31
+langchain-core
+langchain-text-splitters~=0.3.11
+sentence-transformers>=3.2.1
+rank-bm25>=0.2.2
+chromadb
+numpy>=1.26.4
+pandas>=2.2.3
+fastapi>=0.115.4
+python-multipart
+uvicorn[standard]>=0.32.0
+streamlit>=1.39.0

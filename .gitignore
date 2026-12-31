@@ -15,3 +15,4 @@ Evals/results/*.json
 
 # secrets
 .env
+.streamlit/secrets.toml

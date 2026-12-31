@@ -1,0 +1,144 @@
+{
+  "n_goldens": 50,
+  "top_k": 5,
+  "retriever": "hybrid_exact (production pipeline)",
+  "variants": {
+    "recursive_1000": {
+      "strategy": "recursive_character",
+      "chunk_size": 1000,
+      "chunk_overlap": 150,
+      "chunks_indexed": 426,
+      "avg_chunk_chars": 776,
+      "metrics": {
+        "Contextual Recall": {
+          "avg": 0.932,
+          "pass_rate": 96.0,
+          "n_scored": null
+        },
+        "Contextual Precision": {
+          "avg": 0.976,
+          "pass_rate": 98.0,
+          "n_scored": null
+        },
+        "Contextual Relevancy": {
+          "avg": 0.748,
+          "pass_rate": 98.0,
+          "n_scored": null
+        }
+      },
+      "source": "reused from 20261118T205230Z.json (the shipped index)"
+    },
+    "recursive_500": {
+      "strategy": "recursive_character",
+      "chunk_size": 500,
+      "chunk_overlap": 75,
+      "chunks_created": 773,
+      "near_duplicates_dropped": 4,
+      "chunks_indexed": 769,
+      "avg_chunk_chars": 416,
+      "metrics": {
+        "Contextual Recall": {
+          "avg": 0.914,
+          "pass_rate": 96.0,
+          "n_scored": 50
+        },
+        "Contextual Precision": {
+          "avg": 1.0,
+          "pass_rate": 100.0,
+          "n_scored": 50
+        },
+        "Contextual Relevancy": {
+          "avg": 0.73,
+          "pass_rate": 98.0,
+          "n_scored": 49
+        }
+      },
+      "avg_context_chars": 2220,
+      "judge_seconds": 1069
+    },
+    "recursive_2000": {
+      "strategy": "recursive_character",
+      "chunk_size": 2000,
+      "chunk_overlap": 300,
+      "chunks_created": 234,
+      "near_duplicates_dropped": 3,
+      "chunks_indexed": 231,
+      "avg_chunk_chars": 1379,
+      "metrics": {
+        "Contextual Recall": {
+          "avg": 0.956,
+          "pass_rate": 98.0,
+          "n_scored": 50
+        },
+        "Contextual Precision": {
+          "avg": 0.977,
+          "pass_rate": 100.0,
+          "n_scored": 50
+        },
+        "Contextual Relevancy": {
+          "avg": 0.8,
+          "pass_rate": 96.0,
+          "n_scored": 50
+        }
+      },
+      "avg_context_chars": 7448,
+      "judge_seconds": 2062
+    },
+    "character_1000": {
+      "strategy": "character",
+      "chunk_size": 1000,
+      "chunk_overlap": 150,
+      "chunks_created": 428,
+      "near_duplicates_dropped": 3,
+      "chunks_indexed": 425,
+      "avg_chunk_chars": 779,
+      "metrics": {
+        "Contextual Recall": {
+          "avg": 0.938,
+          "pass_rate": 96.0,
+          "n_scored": 50
+        },
+        "Contextual Precision": {
+          "avg": 0.992,
+          "pass_rate": 100.0,
+          "n_scored": 50
+        },
+        "Contextual Relevancy": {
+          "avg": 0.762,
+          "pass_rate": 100.0,
+          "n_scored": 50
+        }
+      },
+      "avg_context_chars": 4353,
+      "judge_seconds": 1431
+    },
+    "token_250": {
+      "strategy": "token",
+      "chunk_size": 250,
+      "chunk_overlap": 40,
+      "chunks_created": 407,
+      "near_duplicates_dropped": 3,
+      "chunks_indexed": 404,
+      "avg_chunk_chars": 846,
+      "metrics": {
+        "Contextual Recall": {
+          "avg": 0.954,
+          "pass_rate": 98.0,
+          "n_scored": 50
+        },
+        "Contextual Precision": {
+          "avg": 0.987,
+          "pass_rate": 100.0,
+          "n_scored": 50
+        },
+        "Contextual Relevancy": {
+          "avg": 0.725,
+          "pass_rate": 98.0,
+          "n_scored": 50
+        }
+      },
+      "avg_context_chars": 4667,
+      "judge_seconds": 1516
+    }
+  }
+}
