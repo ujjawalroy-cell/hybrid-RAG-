@@ -371,7 +371,7 @@ with tab_chat:
     st.markdown("**Quick Prompts:**")
     example_cols = st.columns(3)
     sample_queries = [
-        "What is the relationship between humans and the environment?",
+        "What is the difference between in-situ and ex-situ conservation?",
         "What are the major non-renewable energy resources?",
         "What are key methods for environmental conservation?",
     ]
